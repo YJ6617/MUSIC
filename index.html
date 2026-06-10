@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>웹 리듬 게임 (4키 / 6키 선택 버전)</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #0b0f19;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            font-family: 'Malgun Gothic', sans-serif;
+            color: white;
+            overflow: hidden;
+        }
+
+        h1 {
+            margin: 0 0 5px 0;
+            font-size: 24px;
+            color: #f8fafc;
+        }
+
+        .info {
+            margin-bottom: 15px;
+            font-size: 14px;
+            color: #94a3b8;
+            background-color: #1e293b;
+            padding: 6px 16px;
+            border-radius: 20px;
+        }
+
+        .game-container {
+            position: relative;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+            border-radius: 8px;
+            overflow: hidden;
+            border: 3px solid #334155;
+        }
+
+        canvas {
+            display: block;
+            background-color: #111827;
+        }
+
+        /* 메뉴 및 결과창 공통 오버레이 스타일 */
+        .menu-overlay {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background-color: rgba(15, 23, 42, 0.96);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 200;
+        }
+
+        .menu-title {
+            font-size: 26px;
+            font-weight: bold;
+            margin-bottom: 20px;
+            color: #f8fafc;
+        }
+
+        .menu-subtitle {
+            font-size: 16px;
+            color: #94a3b8;
+            margin-bottom: 15px;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .menu-btn {
+            width: 140px;
+            padding: 12px 0;
+            font-size: 16px;
+            font-weight: bold;
+            color: white;
+            border: 2px solid transparent;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .menu-btn:hover {
+            transform: scale(1.05);
+        }
+
+        /* 선택 버튼 스타일 */
+        .btn-select { background-color: #334155; border-color: #475569; }
+        .btn-select.active { background-color: #3b82f6; border-color: #60a5fa; box-shadow: 0 0 15px rgba(59,130,246,0.5); }
+
+        /* 난이도 버튼 */
+        .btn-easy { background-color: #10b981; }
+        .btn-normal { background-color: #3b82f6; }
+        .btn-hard { background-color: #f59e0b; }
+        .btn-extreme { background-color: #ef4444; background-image: linear-gradient(45deg, #ef4444, #7f1d1d); }
+
+        /* 결과창 상세 정보 레이아웃 */
+        .result-box {
+            width: 320px;
+            background-color: #1e293b;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 25px;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .result-row {
+            display: flex;
+            justify-content: space-between;
+            margin: 8px 0;
+            font-size: 16px;
+        }
+
+        .rank-highlight {
+            font-size: 72px;
+            font-weight: 900;
+            margin-bottom: 15px;
+            text-shadow: 0 0 20px rgba(255,255,255,0.2);
+        }
+    </style>
+</head>
+<body>
+
+    <h1>웹 건반 리듬 게임</h1>
+    <div id="topInfo" class="info">라인과 난이도를 고르고 게임을 시작하세요!</div>
+
+    <div class="game-container">
+        <div id="startMenu" class="menu-overlay">
+            <div class="menu-title">설정을 선택하세요</div>
+            
+            <div class="menu-subtitle">1. 키 모드 설정</div>
+            <div class="btn-group">
+                <button id="key4Btn" class="menu-btn btn-select active" onclick="selectKeyMode(4)">4 KEY (DF JK)</button>
+                <button id="key6Btn" class="menu-btn btn-select" onclick="selectKeyMode(6)">6 KEY (SDF JKL)</button>
+            </div>
+
+            <div class="menu-subtitle">2. 난이도 선택 및 시작</div>
+            <div class="btn-group" style="flex-wrap: wrap; justify-content: center; width: 320px;">
+                <button class="menu-btn btn-easy" onclick="startGame('EASY')">쉬움</button>
+                <button class="menu-btn btn-normal" onclick="startGame('NORMAL')">보통</button>
+                <button class="menu-btn btn-hard" onclick="startGame('HARD')">어려움</button>
+                <button class="menu-btn btn-extreme" onclick="startGame('EXTREME')">💀익스트림</button>
+            </div>
+        </div>
+
+        <div id="resultScreen" class="menu-overlay" style="display: none;">
+            <div id="resultTitle" class="menu-title" style="color: #38bdf8; margin-bottom: 5px;">STAGE CLEAR</div>
+            <div id="resultRank" class="rank-highlight">S</div>
+            
+            <div class="result-box">
+                <div class="result-row" style="font-weight: bold; border-bottom: 1px solid #475569; padding-bottom: 5px; margin-bottom: 10px;">
+                    <span>총 점수</span>
+                    <span id="resScore" style="color: #facc15;">0</span>
+                </div>
+                <div class="result-row" style="color: #4ade80;"><span>Perfect</span> <span id="resPerf">0 (0%)</span></div>
+                <div class="result-row" style="color: #60a5fa;"><span>Great</span> <span id="resGreat">0 (0%)</span></div>
+                <div class="result-row" style="color: #facc15;"><span>Good</span> <span id="resGood">0 (0%)</span></div>
+                <div class="result-row" style="color: #f87171;"><span>Bad</span> <span id="resBad">0 (0%)</span></div>
+                <div class="result-row" style="color: #94a3b8;"><span>Miss</span> <span id="resMiss">0 (0%)</span></div>
+                <div class="result-row" style="margin-top: 10px; border-top: 1px solid #475569; padding-top: 5px; font-size: 14px; color: #94a3b8;">
+                    <span>최대 콤보</span> <span id="resMaxCombo">0</span>
+                </div>
+            </div>
+            <button class="menu-btn btn-select" style="width:200px;" onclick="showMenu()">메인으로</button>
+        </div>
+
+        <canvas id="gameCanvas" width="560" height="600"></canvas>
+    </div>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const topInfo = document.getElementById('topInfo');
+
+    // --- 고정 스펙 ---
+    const LANE_WIDTH = 70; // 레인 하나의 너비
+    const JUDGMENT_LINE_Y = 520; 
+    const NOTE_HEIGHT = 20;
+    const MAX_HP = 100;
+    const TOTAL_NOTES = 300; 
+
+    // --- 시스템 매핑 딕셔너리 (4키 / 6키 데이터 정의) ---
+    const KEY_CONFIGS = {
+        4: {
+            laneCount: 4,
+            keys: ['d', 'f', 'j', 'k'],
+            korKeys: ['ㅇ', 'ㄹ', 'ㅓ', 'ㅏ'],
+            colors: ['#3b82f6', '#10b981', '#10b981', '#3b82f6'], // 좌우 대칭 색상
+            label: "⌨️ 조작: D  F  J  K"
+        },
+        6: {
+            laneCount: 6,
+            keys: ['s', 'd', 'f', 'j', 'k', 'l'],
+            korKeys: ['ㄴ', 'ㅇ', 'ㄹ', 'ㅓ', 'ㅏ', 'ㅣ'],
+            colors: ['#ec4899', '#3b82f6', '#10b981', '#10b981', '#3b82f6', '#ec4899'],
+            label: "⌨️ 조작: S  D  F  J  K  L"
+        }
+    };
+
+    // --- 가변 선택 변수 ---
+    let currentKeyMode = 4;   // 현재 선택된 키 모드 (4 또는 6)
+    let noteSpeed = 8;       
+    let spawnInterval = 38;  
+
+    // 현재 모드 가변 렌더링용 변수들
+    let laneCount = 4;
+    let keyMap = {};
+    let keyColors = [];
+    let laneXOffsets = [];
+    let startX = 40; // 기기 정중앙 배치를 위한 시작 마진 X
+
+    // --- 게임 플레이 상태 변수 ---
+    let gameState = 'MENU'; 
+    let score = 0; let combo = 0; let maxCombo = 0; let hp = MAX_HP;
+    let spawnedNotesCount = 0; let processedNotesCount = 0;
+    let stats = { perfect: 0, great: 0, good: 0, bad: 0, miss: 0 };
+
+    let lastJudgment = ""; let judgmentColor = "#fff"; let judgmentTimer = 0; 
+    let notes = [];
+    let keyStates = []; let hitEffects = []; 
+    let spawnTimer = 0; let animationFrameId = null;
+
+    // 초기 상태 세팅
+    selectKeyMode(4);
+
+    // --- UI: 키 모드 토글 함수 ---
+    function selectKeyMode(num) {
+        currentKeyMode = num;
+        document.getElementById('key4Btn').classList.toggle('active', num === 4);
+        document.getElementById('key6Btn').classList.toggle('active', num === 6);
+        topInfo.textContent = KEY_CONFIGS[num].label;
+        
+        // 캔버스 크기 미리보기 대응 조정 (4키는 400px 내외, 6키는 540px 내외 유동성 확보)
+        laneCount = KEY_CONFIGS[num].laneCount;
+        canvas.width = (laneCount * LANE_WIDTH) + 80; 
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+
+    // --- 시스템 로직: 게임 모드 데이터 동적 바인딩 ---
+    function initEngineConfig() {
+        const config = KEY_CONFIGS[currentKeyMode];
+        laneCount = config.laneCount;
+        keyColors = config.colors;
+        
+        // 정중앙 배치용 시작점 계산
+        startX = (canvas.width - (laneCount * LANE_WIDTH)) / 2;
+
+        // 동적 레인 시작 좌표 배열 빌드
+        laneXOffsets = [];
+        for (let i = 0; i < laneCount; i++) {
+            laneXOffsets.push(startX + (i * LANE_WIDTH));
+        }
+
+        // 실시간 키 매핑 생성 (영문/한글 동시 대응 바인딩)
+        keyMap = {};
+        for (let i = 0; i < laneCount; i++) {
+            keyMap[config.keys[i]] = i;
+            keyMap[config.korKeys[i]] = i;
+        }
+
+        // 상태 배열 크기 맞춤 초기화
+        keyStates = Array(laneCount).fill(false);
+        hitEffects = Array(laneCount).fill(0);
+    }
+
+    // --- 게임 루프 컨트롤러 ---
+    function startGame(difficulty) {
+        document.getElementById('startMenu').style.display = 'none';
+        document.getElementById('resultScreen').style.display = 'none';
+        
+        // 1. 선택된 라인 모드 엔진 데이터 확정 빌드
+        initEngineConfig();
+
+        // 2. 난이도 스피드 분기 매개변수 적용
+        if (difficulty === 'EASY') {
+            noteSpeed = 5; spawnInterval = 55;
+        } else if (difficulty === 'NORMAL') {
+            noteSpeed = 8; spawnInterval = 38;
+        } else if (difficulty === 'HARD') {
+            noteSpeed = 11; spawnInterval = 24;
+        } else if (difficulty === 'EXTREME') {
+            noteSpeed = 15; spawnInterval = 14;   
+        }
+
+        // 수치 리셋
+        score = 0; combo = 0; maxCombo = 0; hp = MAX_HP;
+        spawnedNotesCount = 0; processedNotesCount = 0;
+        notes = []; lastJudgment = ""; judgmentTimer = 0; spawnTimer = 0;
+        stats = { perfect: 0, great: 0, good: 0, bad: 0, miss: 0 };
+        
+        gameState = 'PLAYING';
+        if (animationFrameId) cancelAnimationFrame(animationFrameId);
+        gameLoop();
+    }
+
+    function showMenu() {
+        document.getElementById('resultScreen').style.display = 'none';
+        document.getElementById('startMenu').style.display = 'flex';
+        selectKeyMode(currentKeyMode);
+        gameState = 'MENU';
+    }
+
+    // 통합 결과창 제어 스크린 연출
+    function showResultWindow(isCompleted) {
+        gameState = isCompleted ? 'RESULT' : 'GAMEOVER';
+        
+        const baseCount = isCompleted ? TOTAL_NOTES : Math.max(1, processedNotesCount);
+        const getPercent = (val) => ((val / baseCount) * 100).toFixed(1) + '%';
+
+        document.getElementById('resScore').textContent = score.toLocaleString();
+        document.getElementById('resPerf').textContent = `${stats.perfect}개 (${getPercent(stats.perfect)})`;
+        document.getElementById('resGreat').textContent = `${stats.great}개 (${getPercent(stats.great)})`;
+        document.getElementById('resGood').textContent = `${stats.good}개 (${getPercent(stats.good)})`;
+        document.getElementById('resBad').textContent = `${stats.bad}개 (${getPercent(stats.bad)})`;
+        document.getElementById('resMiss').textContent = `${stats.miss}개 (${getPercent(stats.miss)})`;
+        document.getElementById('resMaxCombo').textContent = `${maxCombo} COMBO`;
+
+        const titleEl = document.getElementById('resultTitle');
+        const rankEl = document.getElementById('resultRank');
+
+        if (isCompleted) {
+            titleEl.textContent = "STAGE CLEAR";
+            titleEl.style.color = "#38bdf8";
+
+            const accuracyScore = (stats.perfect * 100 + stats.great * 70 + stats.good * 40) / TOTAL_NOTES;
+            let rank = "F"; let rankColor = "#ef4444";
+
+            if (accuracyScore >= 90) { rank = "S"; rankColor = "#facc15"; }
+            else if (accuracyScore >= 75) { rank = "A"; rankColor = "#a78bfa"; }
+            else if (accuracyScore >= 55) { rank = "B"; rankColor = "#60a5fa"; }
+            else if (accuracyScore >= 35) { rank = "C"; rankColor = "#94a3b8"; }
+
+            rankEl.textContent = rank; rankEl.style.color = rankColor;
+        } else {
+            titleEl.textContent = "GAME OVER";
+            titleEl.style.color = "#ef4444";
+            rankEl.textContent = "F"; rankEl.style.color = "#ef4444";
+        }
+
+        document.getElementById('resultScreen').style.display = 'flex';
+    }
+
+    // --- 동적 노트 생성 처리 ---
+    function spawnNote() {
+        if (spawnedNotesCount >= TOTAL_NOTES) return;
+
+        const randomLane = Math.floor(Math.random() * laneCount);
+        notes.push({
+            lane: randomLane,
+            y: -NOTE_HEIGHT,
+            hit: false
+        });
+        spawnedNotesCount++;
+    }
+
+    // --- 키보드 컨트롤러 이벤트 청취 ---
+    window.addEventListener('keydown', (e) => {
+        if (gameState !== 'PLAYING') return;
+        const key = e.key.toLowerCase();
+        if (keyMap[key] !== undefined) {
+            const lane = keyMap[key];
+            if (!keyStates[lane]) {
+                keyStates[lane] = true;
+                hitEffects[lane] = 8; 
+                checkHit(lane);
+            }
+        }
+    });
+
+    window.addEventListener('keyup', (e) => {
+        const key = e.key.toLowerCase();
+        if (keyMap[key] !== undefined) {
+            const lane = keyMap[key];
+            keyStates[lane] = false;
+        }
+    });
+
+    // --- 판정 정밀 엔진 ---
+    function checkHit(lane) {
+        let targetNote = null;
+        for (let i = 0; i < notes.length; i++) {
+            if (notes[i].lane === lane && !notes[i].hit) {
+                targetNote = notes[i];
+                break;
+            }
+        }
+
+        if (!targetNote) return;
+
+        const noteCenterY = targetNote.y + NOTE_HEIGHT / 2;
+        const distance = Math.abs(noteCenterY - JUDGMENT_LINE_Y);
+
+        if (distance <= 18) {
+            stats.perfect++; registerJudgment("PERFECT", "#4ade80", 1000, 2);
+            targetNote.hit = true; processedNotesCount++;
+        } else if (distance <= 35) {
+            stats.great++; registerJudgment("GREAT", "#60a5fa", 600, 1);
+            targetNote.hit = true; processedNotesCount++;
+        } else if (distance <= 55) {
+            stats.good++; registerJudgment("GOOD", "#facc15", 300, 0);
+            targetNote.hit = true; processedNotesCount++;
+        } else if (distance <= 75) {
+            stats.bad++; registerJudgment("BAD", "#f87171", 50, -8);
+            targetNote.hit = true; processedNotesCount++;
+        }
+    }
+
+    function registerJudgment(type, color, points, hpChange) {
+        lastJudgment = type;
+        judgmentColor = color;
+        judgmentTimer = 30; 
+        
+        if (type === "BAD" || type === "MISS") {
+            combo = 0;
+        } else {
+            combo++;
+            if (combo > maxCombo) maxCombo = combo;
+            score += points + (combo * 10);
+        }
+
+        hp += hpChange;
+        if (hp > MAX_HP) hp = MAX_HP;
+        if (hp <= 0) {
+            hp = 0;
+            showResultWindow(false); 
+        }
+    }
+
+    // --- 프레임별 데이터 업데이트 ---
+    function update() {
+        if (gameState !== 'PLAYING') return;
+
+        if (processedNotesCount >= TOTAL_NOTES) {
+            showResultWindow(true); 
+            return;
+        }
+
+        spawnTimer++;
+        if (spawnTimer >= spawnInterval) {
+            spawnNote();
+            spawnTimer = 0;
+        }
+
+        for (let i = notes.length - 1; i >= 0; i--) {
+            if (!notes[i].hit) {
+                notes[i].y += noteSpeed;
+
+                if (notes[i].y > JUDGMENT_LINE_Y + 50) {
+                    stats.miss++;
+                    processedNotesCount++;
+                    registerJudgment("MISS", "#94a3b8", 0, -15);
+                    if (gameState !== 'PLAYING') return; 
+                    notes.splice(i, 1); 
+                }
+            } else {
+                notes.splice(i, 1);
+            }
+        }
+
+        if (judgmentTimer > 0) judgmentTimer--;
+        for (let i = 0; i < laneCount; i++) {
+            if (hitEffects[i] > 0) hitEffects[i]--;
+        }
+    }
+
+    // --- 그래픽 드로잉 가속 ---
+    function draw() {
+        if (gameState !== 'PLAYING' && gameState !== 'GAMEOVER' && gameState !== 'RESULT') return;
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // 1. 레인 전용 배경 및 세로 가이드 구분선 그리기
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.02)';
+        ctx.fillRect(startX, 0, laneCount * LANE_WIDTH, canvas.height);
+
+        ctx.strokeStyle = '#27272a';
+        ctx.lineWidth = 1;
+        for (let i = 0; i <= laneCount; i++) {
+            ctx.beginPath();
+            ctx.moveTo(startX + i * LANE_WIDTH, 0);
+            ctx.lineTo(startX + i * LANE_WIDTH, canvas.height);
+            ctx.stroke();
+        }
+
+        // 2. 키 입력 시 배경 레이저 빔 이펙트
+        for (let i = 0; i < laneCount; i++) {
+            if (keyStates[i]) {
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.07)';
+                ctx.fillRect(laneXOffsets[i], 0, LANE_WIDTH, canvas.height);
+            }
+            if (hitEffects[i] > 0) {
+                let gradient = ctx.createLinearGradient(0, JUDGMENT_LINE_Y - 80, 0, JUDGMENT_LINE_Y + 10);
+                gradient.addColorStop(0, 'transparent');
+                gradient.addColorStop(1, keyColors[i]);
+                ctx.fillStyle = gradient;
+                ctx.globalAlpha = hitEffects[i] / 8;
+                ctx.fillRect(laneXOffsets[i], JUDGMENT_LINE_Y - 80, LANE_WIDTH, 90);
+                ctx.globalAlpha = 1.0;
+            }
+        }
+
+        // 3. 메인 가로 판정선 그리기
+        ctx.strokeStyle = '#f1f5f9';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(startX, JUDGMENT_LINE_Y);
+        ctx.lineTo(startX + (laneCount * LANE_WIDTH), JUDGMENT_LINE_Y);
+        ctx.stroke();
+
+        // 4. 낙하형 노트 그리기
+        for (let note of notes) {
+            ctx.fillStyle = keyColors[note.lane];
+            ctx.beginPath();
+            ctx.roundRect(laneXOffsets[note.lane] + 4, note.y, LANE_WIDTH - 8, NOTE_HEIGHT, 5);
+            ctx.fill();
+            
+            ctx.fillStyle = '#ffffff';
+            ctx.globalAlpha = 0.3;
+            ctx.fillRect(laneXOffsets[note.lane] + 8, note.y + 3, LANE_WIDTH - 16, 4);
+            ctx.globalAlpha = 1.0;
+        }
+
+        // 5. HP 인터페이스 바
+        const hpBarWidth = laneCount * LANE_WIDTH;
+        const hpBarHeight = 10;
+        const hpBarX = startX;
+        const hpBarY = 60;
+
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.roundRect(hpBarX, hpBarY, hpBarWidth, hpBarHeight, 5);
+        ctx.fill();
+
+        let hpColor = '#10b981';
+        if (hp < 30) hpColor = '#ef4444';
+        else if (hp < 60) hpColor = '#f59e0b';
+
+        ctx.fillStyle = hpColor;
+        ctx.beginPath();
+        const currentHpWidth = (hp / MAX_HP) * hpBarWidth;
+        if (currentHpWidth > 0) {
+            ctx.roundRect(hpBarX, hpBarY, currentHpWidth, hpBarHeight, 5);
+            ctx.fill();
+        }
+
+        // 6. 텍스트 UI 정보 출력
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 22px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(score.toLocaleString(), canvas.width / 2, 40);
+
+        ctx.font = '12px sans-serif';
+        ctx.fillStyle = '#94a3b8';
+        ctx.textAlign = 'right';
+        ctx.fillText(`노트 진행: ${processedNotesCount}/${TOTAL_NOTES}`, startX + hpBarWidth, 90);
+        ctx.textAlign = 'center';
+
+        // 7. 실시간 판정 단어 및 콤보 출력
+        if (judgmentTimer > 0) {
+            ctx.font = 'bold 30px sans-serif';
+            ctx.fillStyle = judgmentColor;
+            ctx.fillText(lastJudgment, canvas.width / 2, 260);
+
+            if (combo > 0) {
+                ctx.font = 'bold 24px sans-serif';
+                ctx.fillStyle = '#cbd5e1';
+                ctx.fillText(`${combo} COMBO`, canvas.width / 2, 304);
+            }
+        }
+    }
+
+    // --- 메인 드라이버 루프 ---
+    function gameLoop() {
+        update();
+        draw();
+        if (gameState === 'PLAYING') {
+            animationFrameId = requestAnimationFrame(gameLoop);
+        }
+    }
+</script>
+</body>
+</html>
